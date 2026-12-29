@@ -1,12 +1,20 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from "react";
 import { ArrowUpRight } from "lucide-react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import { api, defaultSettings, type PortfolioSettings } from "../lib/api";
+import { BackToTop } from "./BackToTop";
 const SettingsContext = createContext<PortfolioSettings>(defaultSettings);
 export const usePortfolio = () => useContext(SettingsContext);
 export function SiteLayout() {
   const [settings, setSettings] = useState(defaultSettings);
   const { pathname, hash } = useLocation();
+  const homeScroll = useRef(0);
   useEffect(() => {
     api
       .settings()
@@ -14,8 +22,17 @@ export function SiteLayout() {
       .catch(() => undefined);
   }, []);
   useEffect(() => {
+    const onScroll = () => {
+      if (pathname === "/") homeScroll.current = window.scrollY;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, [pathname]);
+  useEffect(() => {
     if (hash === "#collection")
       document.getElementById("collection")?.scrollIntoView();
+    else if (pathname === "/" && homeScroll.current > 0)
+      window.scrollTo(0, homeScroll.current);
     else window.scrollTo(0, 0);
   }, [pathname, hash]);
   return (
@@ -58,6 +75,7 @@ export function SiteLayout() {
             <span className="footer-note">以影像，收藏时间。</span>
           )}
         </footer>
+        <BackToTop />
       </div>
     </SettingsContext.Provider>
   );

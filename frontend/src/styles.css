@@ -160,9 +160,11 @@ svg {
 }
 .nav-active {
   display: flex;
-  gap: 25px;
+  gap: 10px;
   align-items: center;
   color: var(--blue);
+  font-size: 13px;
+  font-weight: 500;
 }
 .intro {
   padding: 56px 5% 42px;
@@ -217,8 +219,9 @@ svg {
 .text-link {
   display: inline-flex;
   align-items: center;
-  gap: 24px;
-  font-size: 11px;
+  gap: 16px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--blue);
   margin-top: 14px;
 }
@@ -335,10 +338,14 @@ svg {
   flex-wrap: wrap;
 }
 .category-tabs button {
-  font-size: 12px;
-  color: #969ba3;
-  padding: 6px 0;
+  font-size: 13px;
+  font-weight: 500;
+  color: #646d7a;
+  padding: 8px 2px;
   position: relative;
+}
+.category-tabs button:hover {
+  color: var(--blue);
 }
 .category-tabs button.selected {
   color: var(--blue);
@@ -361,11 +368,17 @@ svg {
   gap: 15px;
 }
 .view-switch button {
-  padding: 5px;
-  color: #b6bcc6;
+  padding: 9px;
+  border-radius: 6px;
+  color: #7c8593;
+}
+.view-switch button:hover {
+  background: var(--pale);
+  color: var(--blue);
 }
 .view-switch .selected {
   color: var(--blue);
+  background: #eef3ff;
 }
 .work-grid {
   display: grid;
@@ -553,9 +566,10 @@ svg {
   display: inline-flex;
   align-items: center;
   gap: 10px;
-  color: #8b929e;
-  font-size: 11px;
-  padding: 0;
+  color: #5f6875;
+  font-size: 12px;
+  font-weight: 500;
+  padding: 8px 2px;
 }
 .back-link:hover {
   color: var(--blue);
@@ -1647,7 +1661,7 @@ svg {
     row-gap: 10px;
   }
   .category-tabs button {
-    font-size: 11px;
+    font-size: 12px;
   }
   .view-switch {
     gap: 6px;
@@ -2044,17 +2058,18 @@ svg {
   gap: 6px;
 }
 .pagination button {
-  min-width: 34px;
-  height: 34px;
-  padding: 0 9px;
+  min-width: 38px;
+  height: 38px;
+  padding: 0 11px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
   gap: 5px;
-  font-size: 11px;
-  color: #7a8596;
-  border: 1px solid transparent;
-  border-radius: 3px;
+  font-size: 12px;
+  font-weight: 500;
+  color: #5f6875;
+  border: 1px solid var(--line);
+  border-radius: 5px;
 }
 .pagination button:hover:not(:disabled) {
   background: #edf3ff;
@@ -2082,6 +2097,27 @@ svg {
   color: var(--muted);
   padding: 35px 0;
 }
+.back-to-top {
+  position: fixed;
+  right: 30px;
+  bottom: 34px;
+  z-index: 90;
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background: #fff;
+  border: 1px solid var(--line);
+  color: var(--blue);
+  box-shadow: 0 8px 24px #10213b1f;
+  transition: background 0.2s, color 0.2s, transform 0.2s;
+}
+.back-to-top:hover {
+  background: var(--blue);
+  color: #fff;
+  transform: translateY(-2px);
+}
 @media (max-width: 700px) {
   .pagination {
     flex-direction: column;
@@ -2105,5 +2141,11 @@ svg {
   }
   .pagination .page-slot {
     gap: 3px;
+  }
+  .back-to-top {
+    right: 20px;
+    bottom: 24px;
+    width: 42px;
+    height: 42px;
   }
 }

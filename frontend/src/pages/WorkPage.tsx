@@ -1,14 +1,19 @@
 import { ArrowLeft, ArrowUpRight, Expand } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Link, useLocation, useParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useParams } from "react-router-dom";
 import { Lightbox } from "../components/Lightbox";
 import { api, isPersonalWork, photoUrls, type Work } from "../lib/api";
 export function WorkPage() {
   const { id } = useParams();
+  const navigate = useNavigate();
   const { state } = useLocation();
   const candidate = state?.portfolioSearch;
   const search =
     typeof candidate === "string" && candidate.startsWith("?") ? candidate : "";
+  function handleBack() {
+    if (search) navigate(-1);
+    else navigate("/#collection");
+  }
   const [work, setWork] = useState<Work | null>(null);
   const [next, setNext] = useState<Work | null>(null);
   const [error, setError] = useState("");
@@ -59,10 +64,10 @@ export function WorkPage() {
   return (
     <article className="work-detail">
       <header className="detail-header">
-        <Link to={`/${search}#collection`} className="back-link">
+        <button type="button" className="back-link" onClick={handleBack}>
           <ArrowLeft size={15} />
           全部作品
-        </Link>
+        </button>
         <div className="detail-heading">
           <div>
             <p className="eyebrow">
