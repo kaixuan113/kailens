@@ -21,6 +21,34 @@ BASE_DIR = Path(__file__).parent
 UPLOAD_DIR = Path(os.environ.get("UPLOAD_DIR", str(BASE_DIR / "uploads")))
 UPLOAD_DIR.mkdir(parents=True, exist_ok=True)
 
+ALLOWED_UPLOAD_TYPES = {
+    "image/jpeg": ".jpg",
+    "image/png": ".png",
+    "image/webp": ".webp",
+    "image/heic": ".heic",
+    "image/heif": ".heif",
+    "image/heic-sequence": ".heic",
+    "image/heif-sequence": ".heif",
+}
+
+
+def guess_image_suffix(content_type: str, content: bytes) -> Optional[str]:
+    suffix = ALLOWED_UPLOAD_TYPES.get(content_type)
+    if suffix:
+        return suffix
+    # 移动端偶尔不上传准确 MIME，按文件头兜底识别
+    if content[:3] == b"\xff\xd8\xff":
+        return ".jpg"
+    if content[:8] == b"\x89PNG\r\n\x1a\n":
+        return ".png"
+    if content[:4] == b"RIFF" and content[8:12] == b"WEBP":
+        return ".webp"
+    if content[4:8] == b"ftyp" and content[8:12] in (
+        b"heic", b"heix", b"hevc", b"hevx", b"mif1", b"heif",
+    ):
+        return ".heic"
+    return None
+
 DEFAULT_PORTFOLIO_SETTINGS = {
     "name": "KAI LENS", "subtitle": "个人摄影作品集",
     "title": "目之所及，皆为故事。",
@@ -226,13 +254,12 @@ def delete_work(item_id: int):
 
 @app.post("/api/v1/admin/upload", dependencies=[Depends(require_admin)])
 async def upload_image(file: UploadFile = File(...)):
-    allowed = {"image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp"}
-    suffix = allowed.get(file.content_type or "")
-    if not suffix:
-        raise HTTPException(status_code=400, detail="仅支持 JPG、PNG、WebP")
     content = await file.read(12 * 1024 * 1024 + 1)
     if len(content) > 12 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="图片不能超过 12MB")
+    suffix = guess_image_suffix(file.content_type or "", content)
+    if not suffix:
+        raise HTTPException(status_code=400, detail="仅支持 JPG、PNG、WebP、HEIC 图片")
     try:
         with Image.open(BytesIO(content)) as image:
             if image.width * image.height > 60_000_000:

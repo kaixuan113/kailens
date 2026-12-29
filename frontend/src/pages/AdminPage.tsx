@@ -52,6 +52,16 @@ const blankWork = (): WorkForm => ({
   featured: true,
   sort_order: 0,
 });
+const ACCEPTED_IMAGE_TYPES = [
+  "image/jpeg",
+  "image/png",
+  "image/webp",
+  "image/heic",
+  "image/heif",
+  "image/heic-sequence",
+  "image/heif-sequence",
+];
+
 export function AdminPage() {
   const [token, setToken] = useState(
     () => localStorage.getItem("kailens_admin_token") || "",
@@ -236,11 +246,11 @@ export function AdminPage() {
     if (
       files.some(
         (f) =>
-          !["image/jpeg", "image/png", "image/webp"].includes(f.type) ||
+          !ACCEPTED_IMAGE_TYPES.includes(f.type) ||
           f.size > 12 * 1024 * 1024,
       )
     ) {
-      setError("请选择 JPG、PNG 或 WebP 图片，每张不超过 12MB");
+      setError("请选择 JPG、PNG、WebP 或 HEIC 图片，每张不超过 12MB");
       return;
     }
     pendingUpload.current = true;
@@ -718,7 +728,7 @@ export function AdminPage() {
                         ref={fileInput}
                         type="file"
                         multiple
-                        accept="image/jpeg,image/png,image/webp"
+                        accept="image/jpeg,image/png,image/webp,image/heic,image/heif"
                         hidden
                         onChange={(e) => {
                           void upload([...(e.target.files || [])]);
@@ -739,7 +749,7 @@ export function AdminPage() {
                           {uploading ? progress : "拖入照片，或点击上传"}
                         </strong>
                         <span>
-                          JPG、PNG、WebP · 单张不超过 12MB · 支持批量添加
+                          JPG、PNG、WebP、HEIC · 单张不超过 12MB · 支持批量添加
                         </span>
                       </button>
                     </div>
