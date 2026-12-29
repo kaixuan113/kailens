@@ -148,7 +148,7 @@ export function HomePage() {
               className={view === "gallery" ? "selected" : ""}
               onClick={() => setView("gallery")}
             >
-              <Grid2X2 size={17} />
+              <Grid2X2 size={19} />
             </button>
             <button
               title="列表视图"
@@ -157,7 +157,7 @@ export function HomePage() {
               className={view === "list" ? "selected" : ""}
               onClick={() => setView("list")}
             >
-              <Rows2 size={18} />
+              <Rows2 size={20} />
             </button>
           </div>
         </div>

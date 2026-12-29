@@ -175,7 +175,7 @@ svg {
   justify-content: space-between;
 }
 .eyebrow {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   color: var(--blue);
   display: flex;
@@ -261,7 +261,7 @@ svg {
   justify-content: space-between;
 }
 .featured-caption span {
-  font-size: 10px;
+  font-size: 11px;
   letter-spacing: 0.15em;
   opacity: 0.85;
 }
@@ -271,7 +271,7 @@ svg {
   letter-spacing: 0.03em;
 }
 .featured-caption p {
-  font-size: 11px;
+  font-size: 12px;
   opacity: 0.7;
   letter-spacing: 0.08em;
 }
@@ -294,7 +294,7 @@ svg {
   display: flex;
   justify-content: space-between;
   color: #969ca5;
-  font-size: 9px;
+  font-size: 11px;
   letter-spacing: 0.1em;
 }
 .collection {
@@ -319,7 +319,7 @@ svg {
   letter-spacing: 0;
 }
 .collection-heading > p {
-  font-size: 11px;
+  font-size: 12px;
   color: #9197a0;
 }
 .collection-toolbar {
@@ -338,10 +338,10 @@ svg {
   flex-wrap: wrap;
 }
 .category-tabs button {
-  font-size: 13px;
+  font-size: 15px;
   font-weight: 500;
   color: #646d7a;
-  padding: 8px 2px;
+  padding: 10px 4px;
   position: relative;
 }
 .category-tabs button:hover {
@@ -360,7 +360,7 @@ svg {
   right: 0;
 }
 .category-tabs sup {
-  font-size: 8px;
+  font-size: 10px;
   margin-left: 5px;
 }
 .view-switch {
@@ -409,7 +409,7 @@ svg {
   position: absolute;
   left: 16px;
   bottom: 16px;
-  font-size: 9px;
+  font-size: 10px;
   color: white;
   background: #18272d60;
   padding: 7px 10px;
@@ -440,24 +440,24 @@ svg {
   gap: 15px;
 }
 .work-number {
-  font-size: 10px;
+  font-size: 11px;
   color: #b1b6bd;
-  line-height: 24px;
+  line-height: 26px;
 }
 .work-caption h3 {
-  font-size: 16px;
+  font-size: 18px;
   letter-spacing: 0.015em;
 }
 .work-caption p {
-  font-size: 10px;
+  font-size: 12px;
   color: #969ca5;
   margin-top: 8px;
   letter-spacing: 0.05em;
 }
 .work-year {
   margin-left: auto;
-  font-size: 10px;
-  line-height: 24px;
+  font-size: 11px;
+  line-height: 26px;
   color: #a6abb3;
 }
 .work-list {
@@ -503,15 +503,15 @@ svg {
   align-items: center;
   justify-content: space-between;
   gap: 30px;
-  font-size: 10px;
+  font-size: 11px;
 }
 .footer-brand {
-  font-size: 11px;
+  font-size: 12px;
   letter-spacing: 0.12em;
   font-weight: 600;
 }
 .footer-brand span {
-  font-size: 9px;
+  font-size: 10px;
   color: #a1a7af;
   margin-left: 17px;
   font-weight: 400;
@@ -651,7 +651,7 @@ svg {
   display: flex;
   justify-content: space-between;
   margin-top: 11px;
-  font-size: 9px;
+  font-size: 10px;
   color: #a1a7af;
 }
 .next-work {
@@ -1677,6 +1677,16 @@ svg {
     font-size: 15px;
   }
   .work-caption p {
+    font-size: 9px;
+  }
+  .work-number,
+  .work-year {
+    font-size: 9px;
+  }
+  .image-count {
+    font-size: 9px;
+  }
+  .detail-photos figcaption {
     font-size: 9px;
   }
   .work-list .work-card {
