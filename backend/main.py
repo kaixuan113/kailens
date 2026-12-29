@@ -254,9 +254,9 @@ def delete_work(item_id: int):
 
 @app.post("/api/v1/admin/upload", dependencies=[Depends(require_admin)])
 async def upload_image(file: UploadFile = File(...)):
-    content = await file.read(12 * 1024 * 1024 + 1)
-    if len(content) > 12 * 1024 * 1024:
-        raise HTTPException(status_code=400, detail="图片不能超过 12MB")
+    content = await file.read(25 * 1024 * 1024 + 1)
+    if len(content) > 25 * 1024 * 1024:
+        raise HTTPException(status_code=400, detail="图片不能超过 25MB")
     suffix = guess_image_suffix(file.content_type or "", content)
     if not suffix:
         raise HTTPException(status_code=400, detail="仅支持 JPG、PNG、WebP、HEIC 图片")

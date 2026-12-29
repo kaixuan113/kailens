@@ -247,10 +247,10 @@ export function AdminPage() {
       files.some(
         (f) =>
           !ACCEPTED_IMAGE_TYPES.includes(f.type) ||
-          f.size > 12 * 1024 * 1024,
+          f.size > 25 * 1024 * 1024,
       )
     ) {
-      setError("请选择 JPG、PNG、WebP 或 HEIC 图片，每张不超过 12MB");
+      setError("请选择 JPG、PNG、WebP 或 HEIC 图片，每张不超过 25MB");
       return;
     }
     pendingUpload.current = true;
@@ -749,7 +749,7 @@ export function AdminPage() {
                           {uploading ? progress : "拖入照片，或点击上传"}
                         </strong>
                         <span>
-                          JPG、PNG、WebP、HEIC · 单张不超过 12MB · 支持批量添加
+                          JPG、PNG、WebP、HEIC · 单张不超过 25MB · 支持批量添加
                         </span>
                       </button>
                     </div>
