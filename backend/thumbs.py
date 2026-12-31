@@ -54,6 +54,8 @@ def thumb_path(source: Path, width: int, cache_dir: Path) -> Path:
         temporary = Path(handle.name)
     try:
         rendered.save(temporary, format="JPEG", quality=QUALITY, optimize=True, progressive=True)
+        # 缓存文件可能由其他用户生成（例如预热脚本），统一放开读取权限，服务进程才不会 PermissionError
+        os.chmod(temporary, 0o644)
         os.replace(temporary, target)
     finally:
         temporary.unlink(missing_ok=True)

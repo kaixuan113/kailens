@@ -148,6 +148,8 @@ class PortfolioFlow(unittest.TestCase):
             self.assertLess(len(rendition.content), len(original))
             cache_dir = Path(os.environ['UPLOAD_DIR'], '.thumbs')
             self.assertTrue(cache_dir.is_dir() and any(cache_dir.iterdir()))
+            cached = next(cache_dir.iterdir())
+            self.assertEqual(cached.stat().st_mode & 0o777, 0o644)
 
             tiny = client.get('/api/v1/thumbs', params={'src': url, 'w': 40})
             with Image.open(BytesIO(tiny.content)) as rendered:
