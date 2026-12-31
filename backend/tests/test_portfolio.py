@@ -94,5 +94,36 @@ class PortfolioFlow(unittest.TestCase):
                 self.assertEqual(client.get('/api/v1/works/page?' + query).status_code, 422)
 
 
+    def test_zreorder_works(self):
+        with TestClient(app) as client:
+            token = ''
+            for candidate in ('local-test-password', 'new-test-password'):
+                response = client.post('/api/v1/admin/login', json={'password': candidate})
+                if response.status_code == 200:
+                    token = response.json()['token']
+                    break
+            self.assertTrue(token)
+            headers = {'Authorization': 'Bearer ' + token}
+            ids = []
+            for index in range(3):
+                created = client.post('/api/v1/admin/works', headers=headers, json={
+                    'title': f'排序作品{index}', 'image_url': f'/uploads/sort-{index}.jpg',
+                    'category': '排序验证', 'sort_order': index,
+                }).json()
+                ids.append(created['id'])
+            before = [item['id'] for item in client.get('/api/v1/admin/works', headers=headers).json()]
+            self.assertEqual(before[0], ids[0])
+            rest = [item for item in before if item not in ids]
+            target = list(reversed(ids)) + rest
+            response = client.post('/api/v1/admin/works/reorder', headers=headers, json={'ids': target})
+            self.assertEqual(response.status_code, 200)
+            after = client.get('/api/v1/admin/works', headers=headers).json()
+            self.assertEqual([item['id'] for item in after], target)
+            self.assertEqual([item['sort_order'] for item in after[:3]], [1, 2, 3])
+            self.assertEqual(client.post('/api/v1/admin/works/reorder', headers=headers, json={'ids': target[:-1]}).status_code, 400)
+            self.assertEqual(client.post('/api/v1/admin/works/reorder', headers=headers, json={'ids': target + [target[0]]}).status_code, 400)
+            self.assertEqual(client.post('/api/v1/admin/works/reorder', json={'ids': target}).status_code, 401)
+
+
 if __name__ == '__main__':
     unittest.main()

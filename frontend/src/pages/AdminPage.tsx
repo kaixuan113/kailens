@@ -7,6 +7,7 @@ import {
   CheckCheck,
   ChevronRight,
   Eye,
+  GripVertical,
   ImagePlus,
   Images,
   KeyRound,
@@ -38,6 +39,7 @@ import {
 } from "../lib/api";
 
 import { Pagination, PAGE_SIZE } from "../components/Pagination";
+import { SortableWorkGrid } from "../components/SortableWorkGrid";
 
 type WorkForm = Omit<Work, "id"> & { id?: number };
 type Tab = "works" | "settings" | "trash" | "security";
@@ -81,6 +83,7 @@ export function AdminPage() {
   const [form, setForm] = useState<WorkForm | null>(null);
   const [dirty, setDirty] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const [savingOrder, setSavingOrder] = useState(false);
   const [progress, setProgress] = useState("");
   const [dragging, setDragging] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<Work | null>(null);
@@ -446,6 +449,27 @@ export function AdminPage() {
       .querySelector(".admin-list-bar, .admin-heading")
       ?.scrollIntoView({ block: "start" });
   }
+  async function handleReorder(nextPage: Work[]) {
+    if (savingOrder) return;
+    const start = (currentWorkPage - 1) * PAGE_SIZE;
+    const previous = works;
+    const next = [...works];
+    next.splice(start, nextPage.length, ...nextPage);
+    setWorks(next);
+    setSavingOrder(true);
+    try {
+      await adminRequest("/api/v1/admin/works/reorder", token, {
+        method: "POST",
+        body: JSON.stringify({ ids: next.map((item) => item.id) }),
+      });
+      setNotice("作品顺序已保存");
+    } catch (err) {
+      setWorks(previous);
+      setError(err instanceof ApiError ? err.message : "顺序保存失败，请重试");
+    } finally {
+      setSavingOrder(false);
+    }
+  }
   const titles = {
     works: "作品管理",
     settings: "展厅设置",
@@ -584,9 +608,19 @@ export function AdminPage() {
                 </div>
               </div>
               <div className="admin-list-bar">
-                <h2>
-                  全部作品 <span>{works.length}</span>
-                </h2>
+                <div className="admin-list-title">
+                  <h2>
+                    全部作品 <span>{works.length}</span>
+                  </h2>
+                  <span className={`sort-hint${savingOrder ? " saving" : ""}`}>
+                    <GripVertical size={13} />
+                    {savingOrder
+                      ? "正在保存顺序…"
+                      : search
+                        ? "清空搜索后可拖动排序"
+                        : "长按卡片拖动，调整作品顺序"}
+                  </span>
+                </div>
                 <label className="search-box">
                   <Search size={16} />
                   <input
@@ -603,52 +637,13 @@ export function AdminPage() {
               {loading ? (
                 <div className="empty-state">正在加载作品…</div>
               ) : (
-                <div className="admin-work-grid">
-                  {pagedWorks.map((w) => (
-                    <article className="admin-work-card" key={w.id}>
-                      <button
-                        className="admin-card-image"
-                        onClick={() => edit(w)}
-                        aria-label={`编辑 ${w.title}`}
-                      >
-                        <img src={w.image_url} alt={w.title} />
-                        <span>{photoUrls(w).length} 张照片</span>
-                        {Boolean(w.featured) && (
-                          <b>
-                            <Star size={12} fill="currentColor" />
-                            精选
-                          </b>
-                        )}
-                      </button>
-                      <div className="admin-card-info">
-                        <div>
-                          <button onClick={() => edit(w)}>
-                            <h3>{w.title}</h3>
-                          </button>
-                          <p>
-                            {w.category} · {w.location} · {w.year}
-                          </p>
-                        </div>
-                        <button
-                          className="icon-button delete"
-                          onClick={() => setConfirmDelete(w)}
-                          aria-label={`删除 ${w.title}`}
-                        >
-                          <Trash2 size={16} />
-                        </button>
-                      </div>
-                      <div className="admin-card-actions">
-                        <button onClick={() => edit(w)}>
-                          编辑作品 <ChevronRight size={14} />
-                        </button>
-                        <Link to={`/works/${w.id}`} target="_blank">
-                          <Eye size={14} />
-                          预览
-                        </Link>
-                      </div>
-                    </article>
-                  ))}
-                </div>
+                <SortableWorkGrid
+                  works={pagedWorks}
+                  enabled={!search && !savingOrder}
+                  onReorder={handleReorder}
+                  onEdit={edit}
+                  onDelete={setConfirmDelete}
+                />
               )}
               {!loading && (
                 <Pagination

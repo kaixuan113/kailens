@@ -31,3 +31,7 @@ class WorkPayload(BaseModel):
     description: str = Field("", max_length=1000)
     featured: bool = False
     sort_order: int = 0
+
+
+class ReorderPayload(BaseModel):
+    ids: List[int] = Field(..., min_items=1, max_items=1000)

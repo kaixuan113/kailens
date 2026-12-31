@@ -14,7 +14,7 @@ from media import PhotographyFiles
 
 import db
 from auth import create_token, hash_password, require_admin, verify_password
-from schemas import PortfolioSettingsPayload, LoginRequest, PasswordRequest, WorkPayload
+from schemas import PortfolioSettingsPayload, LoginRequest, PasswordRequest, ReorderPayload, WorkPayload
 
 LOGGER = logging.getLogger(__name__)
 BASE_DIR = Path(__file__).parent
@@ -209,6 +209,26 @@ def restore_work(item_id: int):
         raise HTTPException(status_code=404, detail="回收站中没有这个作品集")
     db.execute("UPDATE works SET deleted_at = NULL WHERE id = ?", (item_id,))
     return db.normalize_work(db.row("SELECT * FROM works WHERE id = ?", (item_id,)))
+
+
+@app.post("/api/v1/admin/works/reorder", dependencies=[Depends(require_admin)])
+def reorder_works(payload: ReorderPayload):
+    existing = {
+        int(item["id"])
+        for item in db.rows(
+            "SELECT id FROM works WHERE deleted_at IS NULL AND image_url NOT LIKE '/images/%'"
+        )
+    }
+    ids = [int(item) for item in payload.ids]
+    if len(ids) != len(set(ids)) or set(ids) != existing:
+        raise HTTPException(status_code=400, detail="作品列表已变化，请刷新页面后重新排序")
+    with db.connect() as connection:
+        for index, work_id in enumerate(ids, start=1):
+            connection.execute(
+                "UPDATE works SET sort_order = ? WHERE id = ?", (index, work_id)
+            )
+        connection.commit()
+    return {"ok": True, "count": len(ids)}
 
 
 @app.post("/api/v1/admin/works", dependencies=[Depends(require_admin)])
