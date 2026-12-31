@@ -89,6 +89,15 @@ def attach_storage(directory):
         target.symlink_to(ROOT / 'backend' / name, target_is_directory=True)
 
 
+def normalize_permissions(directory):
+    """tar 会原样保留打包机器的权限；统一放开读取，避免服务用户读不到新建文件。"""
+    for path in [directory, *directory.rglob('*')]:
+        if path.is_symlink():
+            continue
+        mode = 0o755 if path.is_dir() or path.stat().st_mode & 0o111 else 0o644
+        os.chmod(path, mode)
+
+
 def initialize():
     if (ROOT / 'current').is_symlink():
         return
@@ -171,6 +180,7 @@ def install(archive_path, version, description):
     destination.mkdir()
     with tarfile.open(archive_path) as archive:
         archive.extractall(destination, filter='data')
+    normalize_permissions(destination)
     attach_storage(destination)
     digest = hashlib.sha256(Path(archive_path).read_bytes()).hexdigest()
     (destination / 'manifest.json').write_text(json.dumps({'version': version, 'description': description, 'archive_sha256': digest, 'created_at': datetime.now(timezone.utc).isoformat()}, ensure_ascii=False, indent=2))
