@@ -107,6 +107,11 @@ export async function adminUpload(
 export function photoUrls(work: Pick<Work, "image_url" | "gallery_urls">) {
   return [...new Set([...work.gallery_urls, work.image_url].filter(Boolean))];
 }
+// 上传目录里的原图动辄几千万像素，列表卡片改用小尺寸封面，避免解码和合成拖慢页面。
+export function thumbUrl(url: string, width = 900) {
+  if (!url || !url.startsWith("/uploads/")) return url;
+  return `/api/v1/thumbs?src=${encodeURIComponent(url)}&w=${width}`;
+}
 // Legacy template images never enter the new public portfolio.
 export function isPersonalWork(work: Work) {
   return !work.image_url.startsWith("/images/");

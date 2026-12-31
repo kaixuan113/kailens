@@ -124,6 +124,39 @@ class PortfolioFlow(unittest.TestCase):
             self.assertEqual(client.post('/api/v1/admin/works/reorder', headers=headers, json={'ids': target + [target[0]]}).status_code, 400)
             self.assertEqual(client.post('/api/v1/admin/works/reorder', json={'ids': target}).status_code, 401)
 
+    def test_zthumbnails(self):
+        with TestClient(app) as client:
+            token = ''
+            for candidate in ('local-test-password', 'new-test-password'):
+                response = client.post('/api/v1/admin/login', json={'password': candidate})
+                if response.status_code == 200:
+                    token = response.json()['token']
+                    break
+            self.assertTrue(token)
+            headers = {'Authorization': 'Bearer ' + token}
+            binary = BytesIO()
+            Image.effect_noise((2400, 1600), 60).convert('RGB').save(binary, format='JPEG', quality=92)
+            original = binary.getvalue()
+            url = client.post('/api/v1/admin/upload', headers=headers, files={'file': ('big.jpg', original, 'image/jpeg')}).json()['url']
+
+            rendition = client.get('/api/v1/thumbs', params={'src': url, 'w': 600})
+            self.assertEqual(rendition.status_code, 200)
+            self.assertEqual(rendition.headers['content-type'], 'image/jpeg')
+            self.assertIn('immutable', rendition.headers['cache-control'])
+            with Image.open(BytesIO(rendition.content)) as rendered:
+                self.assertEqual((rendered.width, rendered.height), (600, 400))
+            self.assertLess(len(rendition.content), len(original))
+            cache_dir = Path(os.environ['UPLOAD_DIR'], '.thumbs')
+            self.assertTrue(cache_dir.is_dir() and any(cache_dir.iterdir()))
+
+            tiny = client.get('/api/v1/thumbs', params={'src': url, 'w': 40})
+            with Image.open(BytesIO(tiny.content)) as rendered:
+                self.assertEqual(rendered.width, 120)
+
+            self.assertEqual(client.get('/api/v1/thumbs', params={'src': '/uploads/missing.jpg'}).status_code, 404)
+            self.assertEqual(client.get('/api/v1/thumbs', params={'src': '/uploads/../main.py'}).status_code, 404)
+            self.assertEqual(client.get('/api/v1/thumbs', params={'src': '/images/cover.jpg'}).status_code, 404)
+
 
 if __name__ == '__main__':
     unittest.main()

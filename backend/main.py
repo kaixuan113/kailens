@@ -9,8 +9,10 @@ from typing import Dict, Optional
 import uvicorn
 from fastapi import Depends, FastAPI, File, HTTPException, UploadFile, Query
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from PIL import Image, UnidentifiedImageError
 from media import PhotographyFiles
+import thumbs
 
 import db
 from auth import create_token, hash_password, require_admin, verify_password
@@ -75,6 +77,27 @@ def startup() -> None:
 @app.get("/api/v1/health")
 def health() -> Dict[str, str]:
     return {"status": "ok"}
+
+
+THUMB_CACHE_DIR = UPLOAD_DIR / ".thumbs"
+
+
+@app.get("/api/v1/thumbs")
+def image_thumbnail(src: str, w: int = 900):
+    """按需生成小尺寸封面，避免卡片解码原始大图造成滚动和拖动卡顿。"""
+    source = thumbs.resolve_source(UPLOAD_DIR, src)
+    if source is None:
+        raise HTTPException(status_code=404, detail="图片不存在")
+    try:
+        target = thumbs.thumb_path(source, thumbs.clamp_width(w), THUMB_CACHE_DIR)
+    except Exception:
+        LOGGER.exception("Could not build thumbnail for %s", src)
+        raise HTTPException(status_code=500, detail="缩略图生成失败")
+    return FileResponse(
+        target,
+        media_type="image/jpeg",
+        headers={"Cache-Control": "public, max-age=31536000, immutable"},
+    )
 
 
 def read_portfolio_settings():

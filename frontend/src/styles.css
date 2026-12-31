@@ -1034,10 +1034,24 @@ body.is-sorting {
   border: 1px solid var(--line);
   border-radius: 7px;
   overflow: hidden;
-  will-change: transform;
+  contain: layout paint;
   transition:
     box-shadow 0.2s,
     border-color 0.2s;
+}
+/* 只有真正在拖动时才提示合成层，平时避免 12 个大图层常驻 */
+.sortable-grid.is-dragging .admin-work-card {
+  will-change: transform;
+}
+.admin-work-card img {
+  -webkit-user-drag: none;
+  user-select: none;
+}
+/* 拖动过程中关掉毛玻璃，backdrop-filter 会让每帧重绘变贵 */
+body.is-sorting .sort-handle,
+body.is-sorting .admin-card-image > span,
+body.is-sorting .admin-card-image > b {
+  backdrop-filter: none;
 }
 .admin-work-card.is-sortable {
   cursor: grab;

@@ -7,10 +7,13 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Link } from "react-router-dom";
-import { photoUrls, type Work } from "../lib/api";
+import { photoUrls, thumbUrl, type Work } from "../lib/api";
 
 const LONG_PRESS_MS = 320;
 const CANCEL_MOVE_PX = 10;
+const FLIP_MS = 220;
+const SCROLL_EDGE = 96;
+const CARD_THUMB_WIDTH = 900;
 
 type Props = {
   works: Work[];
@@ -20,13 +23,21 @@ type Props = {
   onDelete: (work: Work) => void;
 };
 
+/** 网格里每个位置（slot）的文档坐标。拖动开始时量一次，之后纯计算。 */
+type Slot = { left: number; top: number; width: number; height: number };
+
 type DragState = {
   id: number;
   pointerId: number;
-  grabX: number;
-  grabY: number;
-  x: number;
-  y: number;
+  /** 按下点相对卡片左上角的偏移，用文档坐标算位移 */
+  offsetX: number;
+  offsetY: number;
+  /** 最近一次指针位置（client 坐标），每帧读这里 */
+  clientX: number;
+  clientY: number;
+  slots: Slot[];
+  /** 卡片 id -> 它原本所在的 slot 序号 */
+  home: Map<number, number>;
   changed: boolean;
 };
 
@@ -41,7 +52,10 @@ type PendingState = {
 
 /**
  * 作品管理网格：长按（或按住左上角手柄）拖动调整顺序。
- * 拖动时被拖卡片跟随指针，其他卡片平滑让位；松手后把新顺序回传给父组件保存。
+ *
+ * 性能约定：拖动期间不改 DOM 顺序、不触发 React 渲染、不读布局。
+ * 位置全用 transform 表达，命中也用拖动开始时缓存好的 slot 几何做数学判定，
+ * 因此每帧只有一次纯计算 + 一次写样式，松手时才真正重排并保存。
  */
 export function SortableWorkGrid({
   works,
@@ -58,13 +72,14 @@ export function SortableWorkGrid({
   const drag = useRef<DragState | null>(null);
   const pending = useRef<PendingState | null>(null);
   const detach = useRef<(() => void) | null>(null);
-  const flipRects = useRef<Map<number, DOMRect> | null>(null);
-  const scrollFrame = useRef<number | null>(null);
+  const frame = useRef<number | null>(null);
   const blockClick = useRef(false);
+  /** 松手后需要等 React 提交完新顺序再清位移，避免闪回旧位置 */
+  const pendingClear = useRef(false);
 
   orderRef.current = order;
 
-  // 外部列表变化（重新加载、删除）时同步本地顺序；拖动过程中不打断。
+  // 外部列表变化（重新加载、删除、保存失败回滚）时同步本地顺序；拖动过程中不打断。
   useEffect(() => {
     if (!drag.current && !pending.current) setOrder(works);
   }, [works]);
@@ -73,120 +88,156 @@ export function SortableWorkGrid({
     () => () => {
       pending.current?.cleanup();
       detach.current?.();
-      if (scrollFrame.current) cancelAnimationFrame(scrollFrame.current);
+      if (frame.current) cancelAnimationFrame(frame.current);
       document.body.classList.remove("is-sorting");
     },
     [],
   );
 
-  // FLIP：顺序变化后让未拖动的卡片从旧位置平滑滑到新位置。
+  // 新顺序已经反映到 DOM（布局已按新顺序完成），这时再清 transform，视觉与松手瞬间一致。
   useLayoutEffect(() => {
-    const before = flipRects.current;
-    if (!before) return;
-    flipRects.current = null;
-    cards.current.forEach((element, id) => {
-      if (id === drag.current?.id) return;
-      const from = before.get(id);
-      if (!from) return;
-      const to = element.getBoundingClientRect();
-      const dx = from.left - to.left;
-      const dy = from.top - to.top;
-      if (!dx && !dy) return;
-      element.style.transition = "none";
-      element.style.transform = `translate(${dx}px, ${dy}px)`;
-      requestAnimationFrame(() => {
-        element.style.transition =
-          "transform 220ms cubic-bezier(0.2, 0.8, 0.3, 1)";
-        element.style.transform = "translate(0px, 0px)";
-      });
+    if (!pendingClear.current) return;
+    pendingClear.current = false;
+    cards.current.forEach((element) => {
+      element.style.transition = "";
+      element.style.transform = "";
     });
   });
 
+  function clearFx(animate: boolean) {
+    cards.current.forEach((element) => {
+      element.style.transition = animate ? "transform 180ms ease" : "";
+      element.style.transform = "";
+    });
+  }
+
   function placeDragged() {
     const state = drag.current;
-    const grid = gridRef.current;
-    if (!state || !grid) return;
+    if (!state) return;
     const element = cards.current.get(state.id);
     if (!element) return;
-    const gridRect = grid.getBoundingClientRect();
-    const dx =
-      state.x - state.grabX - (gridRect.left + element.offsetLeft);
-    const dy = state.y - state.grabY - (gridRect.top + element.offsetTop);
-    element.style.transform = `translate(${dx}px, ${dy}px) scale(1.02)`;
+    const home = state.home.get(state.id);
+    const slot = home === undefined ? undefined : state.slots[home];
+    if (!slot) return;
+    const dx = state.clientX + window.scrollX - state.offsetX - slot.left;
+    const dy = state.clientY + window.scrollY - state.offsetY - slot.top;
+    element.style.transform = `translate3d(${dx}px, ${dy}px, 0) scale(1.02)`;
   }
 
-  function swapWith(targetId: number) {
+  /** 按当前顺序把每张卡平移到它在新顺序中的位置（纯数学，无布局读取）。 */
+  function applyLayout(animate: boolean) {
     const state = drag.current;
     if (!state) return;
+    const transition = animate
+      ? `transform ${FLIP_MS}ms cubic-bezier(0.2, 0.8, 0.3, 1)`
+      : "none";
+    orderRef.current.forEach((work, index) => {
+      if (work.id === state.id) return;
+      const element = cards.current.get(work.id);
+      const home = state.home.get(work.id);
+      if (!element || home === undefined) return;
+      const from = state.slots[home];
+      const to = state.slots[index];
+      if (!from || !to) return;
+      const dx = to.left - from.left;
+      const dy = to.top - from.top;
+      if (element.style.transition !== transition) element.style.transition = transition;
+      element.style.transform = dx || dy ? `translate3d(${dx}px, ${dy}px, 0)` : "";
+    });
+  }
+
+  /** 指针落在哪个 slot 上；命中格子在顺序里的位置变化时立即重排一次。 */
+  function hitTest(clientX: number, clientY: number) {
+    const state = drag.current;
+    if (!state) return;
+    const docX = clientX + window.scrollX;
+    const docY = clientY + window.scrollY;
+    let hit = -1;
+    for (let index = 0; index < state.slots.length; index += 1) {
+      const slot = state.slots[index];
+      if (
+        docX >= slot.left &&
+        docX <= slot.left + slot.width &&
+        docY >= slot.top &&
+        docY <= slot.top + slot.height
+      ) {
+        hit = index;
+        break;
+      }
+    }
+    if (hit < 0) return;
     const current = orderRef.current;
     const from = current.findIndex((item) => item.id === state.id);
-    const to = current.findIndex((item) => item.id === targetId);
-    if (from < 0 || to < 0 || from === to) return;
-    const rects = new Map<number, DOMRect>();
-    cards.current.forEach((node, id) => rects.set(id, node.getBoundingClientRect()));
-    flipRects.current = rects;
+    if (from < 0 || from === hit) return;
     const next = [...current];
     const [moved] = next.splice(from, 1);
-    next.splice(to, 0, moved);
+    next.splice(hit, 0, moved);
     orderRef.current = next;
-    setOrder(next);
     state.changed = true;
-    requestAnimationFrame(placeDragged);
+    applyLayout(true);
   }
 
-  // 指针靠近视口上下边缘时自动滚动，并持续判定指针下的目标卡片。
-  function followPointer(x: number, y: number) {
+  function tick() {
     const state = drag.current;
     if (!state) return;
-    state.x = x;
-    state.y = y;
-    placeDragged();
-    const under = document
-      .elementFromPoint(x, y)
-      ?.closest<HTMLElement>("[data-work-id]");
-    const targetId = Number(under?.dataset.workId);
-    if (targetId && targetId !== state.id) swapWith(targetId);
-  }
-
-  function autoScroll() {
-    const state = drag.current;
-    if (!state) return;
-    const edge = 96;
+    const edge = SCROLL_EDGE;
     const { innerHeight } = window;
     let delta = 0;
-    if (state.y < edge) delta = -Math.ceil((edge - state.y) / 5);
-    else if (state.y > innerHeight - edge)
-      delta = Math.ceil((state.y - (innerHeight - edge)) / 5);
-    if (delta) {
-      window.scrollBy(0, delta);
-      followPointer(state.x, state.y);
-    }
-    scrollFrame.current = requestAnimationFrame(autoScroll);
+    if (state.clientY < edge) delta = -Math.ceil((edge - state.clientY) / 5);
+    else if (state.clientY > innerHeight - edge)
+      delta = Math.ceil((state.clientY - (innerHeight - edge)) / 5);
+    if (delta) window.scrollBy(0, delta);
+    placeDragged();
+    hitTest(state.clientX, state.clientY);
+    frame.current = requestAnimationFrame(tick);
   }
 
-  function startDrag(id: number, x: number, y: number, pointerId: number) {
+  function startDrag(id: number, clientX: number, clientY: number, pointerId: number) {
+    const grid = gridRef.current;
     const element = cards.current.get(id);
-    if (!element) return;
-    const rect = element.getBoundingClientRect();
+    if (!grid || !element) return;
+
+    // 只在开始时量一次几何：所有卡片的文档坐标位置 + 各自的原始 slot。
+    const scrollX = window.scrollX;
+    const scrollY = window.scrollY;
+    const gridRect = grid.getBoundingClientRect();
+    const slots: Slot[] = [];
+    const home = new Map<number, number>();
+    orderRef.current.forEach((work) => {
+      const node = cards.current.get(work.id);
+      if (!node) return;
+      home.set(work.id, slots.length);
+      slots.push({
+        left: gridRect.left + scrollX + node.offsetLeft,
+        top: gridRect.top + scrollY + node.offsetTop,
+        width: node.offsetWidth,
+        height: node.offsetHeight,
+      });
+    });
+
+    const cardRect = element.getBoundingClientRect();
     drag.current = {
       id,
       pointerId,
-      grabX: x - rect.left,
-      grabY: y - rect.top,
-      x,
-      y,
+      offsetX: clientX - cardRect.left,
+      offsetY: clientY - cardRect.top,
+      clientX,
+      clientY,
+      slots,
+      home,
       changed: false,
     };
-    setDraggingId(id);
-    document.body.classList.add("is-sorting");
     element.style.transition = "none";
     placeDragged();
+    setDraggingId(id);
+    document.body.classList.add("is-sorting");
 
     const onMove = (event: PointerEvent) => {
       const state = drag.current;
       if (!state || event.pointerId !== state.pointerId) return;
       event.preventDefault();
-      followPointer(event.clientX, event.clientY);
+      state.clientX = event.clientX;
+      state.clientY = event.clientY;
     };
     const onUp = (event: PointerEvent) => {
       if (event.pointerId !== drag.current?.pointerId) return;
@@ -207,31 +258,31 @@ export function SortableWorkGrid({
       window.removeEventListener("pointercancel", onCancel);
       window.removeEventListener("keydown", onKey);
     };
-    scrollFrame.current = requestAnimationFrame(autoScroll);
+    frame.current = requestAnimationFrame(tick);
   }
 
   function finishDrag(commit: boolean) {
     const state = drag.current;
     detach.current?.();
     detach.current = null;
-    if (scrollFrame.current) {
-      cancelAnimationFrame(scrollFrame.current);
-      scrollFrame.current = null;
+    if (frame.current) {
+      cancelAnimationFrame(frame.current);
+      frame.current = null;
     }
     drag.current = null;
     setDraggingId(null);
     document.body.classList.remove("is-sorting");
-    const element = state ? cards.current.get(state.id) : null;
-    if (element) {
-      element.style.transition = "transform 200ms ease";
-      element.style.transform = "translate(0px, 0px)";
-    }
+
     if (state?.changed) {
       blockClick.current = true;
       window.setTimeout(() => {
         blockClick.current = false;
       }, 260);
+      pendingClear.current = true;
+      setOrder(orderRef.current);
       if (commit) onReorder(orderRef.current);
+    } else {
+      clearFx(true);
     }
   }
 
@@ -330,7 +381,13 @@ export function SortableWorkGrid({
             onClick={() => onEdit(work)}
             aria-label={`编辑 ${work.title}`}
           >
-            <img src={work.image_url} alt={work.title} />
+            <img
+              src={thumbUrl(work.image_url, CARD_THUMB_WIDTH)}
+              alt={work.title}
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+            />
             <span>{photoUrls(work).length} 张照片</span>
             {Boolean(work.featured) && (
               <b>
